@@ -1,0 +1,236 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer or Players:GetPlayers()[1]
+if not LocalPlayer then return end
+
+local officesFolder = ReplicatedStorage:FindFirstChild("Offices")
+if not officesFolder then
+	warn("Offices folder not found in ReplicatedStorage!")
+	return
+end
+
+local function getAllRoles(folder, roles)
+	roles = roles or {}
+	for _, child in folder:GetChildren() do
+		if child:IsA("ObjectValue") and child:GetAttribute("Joinable") and child:GetAttribute("OfficeType") ~= "Category" then
+			table.insert(roles, child)
+		elseif #child:GetChildren() > 0 then
+			getAllRoles(child, roles)
+		end
+	end
+	return roles
+end
+
+local allRoles = getAllRoles(officesFolder)
+
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "BecomeAnyRoleGui"
+screenGui.ResetOnSpawn = false
+screenGui.IgnoreGuiInset = true
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 420, 0, 540)
+frame.AnchorPoint = Vector2.new(0.5, 0.5)
+frame.Position = UDim2.new(0.5, 0, 0.5, 0) -- Centered on screen
+frame.BackgroundColor3 = Color3.fromRGB(24, 28, 36)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 18)
+corner.Parent = frame
+
+local stroke = Instance.new("UIStroke")
+stroke.Thickness = 2
+stroke.Color = Color3.fromRGB(0, 170, 255)
+stroke.Transparency = 0.2
+stroke.Parent = frame
+
+local shadow = Instance.new("ImageLabel")
+shadow.Name = "Shadow"
+shadow.BackgroundTransparency = 1
+shadow.Image = "rbxassetid://1316045217"
+shadow.ImageTransparency = 0.6
+shadow.ScaleType = Enum.ScaleType.Slice
+shadow.SliceCenter = Rect.new(10,10,118,118)
+shadow.Size = UDim2.new(1, 40, 1, 40)
+shadow.Position = UDim2.new(0, -20, 0, -20)
+shadow.ZIndex = 0
+shadow.Parent = frame
+
+local header = Instance.new("Frame")
+header.Size = UDim2.new(1, 0, 0, 48)
+header.Position = UDim2.new(0, 0, 0, 0)
+header.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+header.BackgroundTransparency = 0.08
+header.BorderSizePixel = 0
+header.Parent = frame
+header.ZIndex = 2
+
+local headerCorner = Instance.new("UICorner")
+headerCorner.CornerRadius = UDim.new(0, 18)
+headerCorner.Parent = header
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -60, 1, 0)
+title.Position = UDim2.new(0, 18, 0, 0)
+title.BackgroundTransparency = 1
+title.Text = "Role Selector"
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 28
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.ZIndex = 3
+title.Parent = header
+
+local closeBtn = Instance.new("TextButton")
+closeBtn.Size = UDim2.new(0, 36, 0, 36)
+closeBtn.Position = UDim2.new(1, -44, 0, 6)
+closeBtn.AnchorPoint = Vector2.new(0, 0)
+closeBtn.Text = "✕"
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+closeBtn.TextColor3 = Color3.new(1,1,1)
+closeBtn.Font = Enum.Font.SourceSansBold
+closeBtn.TextSize = 22
+closeBtn.AutoButtonColor = false
+closeBtn.ZIndex = 3
+closeBtn.Parent = header
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(1, 0)
+closeCorner.Parent = closeBtn
+
+local closeStroke = Instance.new("UIStroke")
+closeStroke.Thickness = 1.5
+closeStroke.Color = Color3.fromRGB(255,255,255)
+closeStroke.Transparency = 0.5
+closeStroke.Parent = closeBtn
+
+closeBtn.MouseButton1Click:Connect(function()
+	screenGui:Destroy()
+end)
+
+local dragging, dragInput, dragStart, startPos
+
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+frame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		local delta = input.Position - dragStart
+		frame.Position = UDim2.new(
+			startPos.X.Scale, startPos.X.Offset + delta.X,
+			startPos.Y.Scale, startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+local scrollingFrame = Instance.new("ScrollingFrame")
+scrollingFrame.Size = UDim2.new(1, -32, 1, -72)
+scrollingFrame.Position = UDim2.new(0, 16, 0, 56)
+scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
+scrollingFrame.ScrollBarThickness = 8
+scrollingFrame.BackgroundTransparency = 1
+scrollingFrame.BorderSizePixel = 0
+scrollingFrame.Parent = frame
+scrollingFrame.ZIndex = 2
+
+local uiList = Instance.new("UIListLayout")
+uiList.Parent = scrollingFrame
+uiList.Padding = UDim.new(0, 8)
+uiList.SortOrder = Enum.SortOrder.LayoutOrder
+
+local function becomeRole(roleObj)
+	local charInfo = LocalPlayer:FindFirstChild("CharacterInfo")
+	if charInfo and charInfo:FindFirstChild("Office") then
+		charInfo.Office.Value = roleObj
+		if typeof(LocalPlayer.LoadCharacter) == "function" then
+			LocalPlayer:LoadCharacter()
+		else
+			local character = LocalPlayer.Character
+			if character then
+				local humanoid = character:FindFirstChildOfClass("Humanoid")
+				if humanoid and roleObj:GetAttribute("OfficeFullName") then
+					humanoid.DisplayName = roleObj:GetAttribute("OfficeFullName")
+				end
+			end
+		end
+	else
+		warn("CharacterInfo.Office not found on player!")
+	end
+end
+
+local function createRoleButton(role)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(1, 0, 0, 44)
+	btn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+	btn.TextColor3 = Color3.new(1,1,1)
+	btn.Font = Enum.Font.SourceSansBold
+	btn.TextSize = 20
+	btn.Text = (role:GetAttribute("OfficeFullName") or role.Name)
+	btn.AutoButtonColor = false
+	btn.ZIndex = 3
+
+	local btnCorner = Instance.new("UICorner")
+	btnCorner.CornerRadius = UDim.new(0, 12)
+	btnCorner.Parent = btn
+
+	local btnStroke = Instance.new("UIStroke")
+	btnStroke.Thickness = 1.5
+	btnStroke.Color = Color3.fromRGB(255,255,255)
+	btnStroke.Transparency = 0.7
+	btnStroke.Parent = btn
+
+	btn.MouseEnter:Connect(function()
+		btn.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+	end)
+	btn.MouseLeave:Connect(function()
+		btn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+	end)
+
+	btn.MouseButton1Click:Connect(function()
+		becomeRole(role)
+		btn.Text = "Selected!"
+		btn.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+		task.wait(1)
+		btn.Text = (role:GetAttribute("OfficeFullName") or role.Name)
+		btn.BackgroundColor3 = Color3.fromRGB(0, 170, 255)
+	end)
+
+	return btn
+end
+
+for _, role in allRoles do
+	local btn = createRoleButton(role)
+	btn.Parent = scrollingFrame
+end
+
+scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, uiList.AbsoluteContentSize.Y + 10)
+uiList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+	scrollingFrame.CanvasSize = UDim2.new(0, 0, 0, uiList.AbsoluteContentSize.Y + 10)
+end)
+
+local playerGui = LocalPlayer:FindFirstChild("PlayerGui") or LocalPlayer.PlayerGui
+if playerGui then
+	frame.Position = UDim2.new(0.5, 0, 0.5, 0)
+	frame.AnchorPoint = Vector2.new(0.5, 0.5)
+	screenGui.Parent = playerGui
+end
